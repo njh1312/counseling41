@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>학생 상담 관리 시스템</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; padding: 30px; background-color: #f4f7f6; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 1300px; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); display: none; }
+        #login-section { width: 350px; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); text-align: center; margin-top: 100px; }
+        .login-input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        .login-btn { width: 100%; padding: 12px; background: #2c3e50; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        h2 { color: #2c3e50; text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #e0e0e0; padding: 10px; text-align: center; }
+        th { background-color: #43a047; color: white; }
+        input, textarea, select { width: 95%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        textarea { height: 35px; resize: vertical; }
+        .btn-group { text-align: center; margin-top: 20px; display: flex; justify-content: center; gap: 12px; }
+        button { padding: 12px 28px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .add-btn { background-color: #fb8c00; color: white; }
+        .excel-btn { background-color: #1f7244; color: white; }
+        .reset-btn { background-color: #e53935; color: white; }
+    </style>
+</head>
+<body>
+
+<div id="login-section">
+    <h3>🔐 관리자 로그인</h3>
+    <input type="text" id="admin-id" class="login-input" placeholder="아이디">
+    <input type="password" id="admin-pw" class="login-input" placeholder="비밀번호">
+    <button class="login-btn" onclick="checkLogin()">로그인</button>
+    <p id="login-msg" style="color: red; font-size: 13px; margin-top: 10px;"></p>
+</div>
+
+<div class="container" id="main-container">
+    <h2>📋 4 가람 학생 상담 관리 일지</h2>
+    <p style="text-align: right; color: #666; font-size: 12px;">* 입력 시 자동 저장됩니다.</p>
+
+    <table id="counseling-table">
+        <thead>
+            <tr>
+                <th style="width:60px;">번호</th>
+                <th style="width:120px;">학생 이름</th>
+                <th style="width:100px;">상담 대상</th>
+                <th style="width:150px;">날짜</th>
+                <th style="width:120px;">시간</th>
+                <th>상담 내용</th>
+            </tr>
+        </thead>
+        <tbody id="table-body">
+            </tbody>
+    </table>
+
+    <div class="btn-group">
+        <button class="add-btn" onclick="addRow()">+ 다음 행 추가</button>
+        <button class="excel-btn" onclick="downloadExcel()">📊 엑셀 저장</button>
+        <button class="reset-btn" onclick="clearData()">⚠️ 전체 삭제</button>
+    </div>
+</div>
+
+<script>
+    const ADMIN_ID = "njh1312";
+    const ADMIN_PW = "shwogjs1!";
+
+    function checkLogin() {
+        const id = document.getElementById("admin-id").value;
+        const pw = document.getElementById("admin-pw").value;
+        if (id === ADMIN_ID && pw === ADMIN_PW) {
+            document.getElementById("login-section").style.display = "none";
+            document.getElementById("main-container").style.display = "block";
+            loadData(); // 로그인 성공 시 데이터 불러오기
+        } else {
+            document.getElementById("login-msg").innerText = "정보가 일치하지 않습니다.";
+        }
+    }
+
+    // 데이터 저장 함수
+    function saveData() {
+        const rows = document.querySelectorAll("#table-body tr");
+        const data = [];
+        rows.forEach(row => {
+            data.push({
+                num: row.querySelector(".st-num").value,
+                name: row.querySelector(".st-name").value,
+                target: row.querySelector(".st-target").value,
+                date: row.querySelector(".st-date").value,
+                time: row.querySelector(".st-time").value,
+                content: row.querySelector(".st-content").value
+            });
+        });
+        localStorage.setItem("counselingData", JSON.stringify(data));
+    }
+
+    // 데이터 불러오기 함수
+    function loadData() {
+        const savedData = localStorage.getItem("counselingData");
+        const tbody = document.getElementById("table-body");
+        tbody.innerHTML = "";
+
+        if (savedData) {
+            const data = JSON.parse(savedData);
+            data.forEach(item => addRow(item));
+        } else {
+            addRow(); // 저장된 데이터가 없으면 빈 행 하나 추가
+        }
+    }
+
+    // 행 추가 함수 (데이터가 있으면 채워서 생성)
+    function addRow(item = {num: '', name: '', target: '학생', date: '', time: '', content: ''}) {
+        const tbody = document.getElementById("table-body");
+        const nextNum = item.num || tbody.rows.length + 1;
+        const newRow = tbody.insertRow();
+        newRow.innerHTML = `
+            <td><input type="text" class="st-num" value="${nextNum}" oninput="saveData()"></td>
+            <td><input type="text" class="st-name" value="${item.name}" placeholder="이름" oninput="saveData()"></td>
+            <td>
+                <select class="st-target" onchange="saveData()">
+                    <option value="학생" ${item.target === '학생' ? 'selected' : ''}>학생</option>
+                    <option value="학부모" ${item.target === '학부모' ? 'selected' : ''}>학부모</option>
+                </select>
+            </td>
+            <td><input type="date" class="st-date" value="${item.date}" oninput="saveData()"></td>
+            <td><input type="time" class="st-time" value="${item.time}" oninput="saveData()"></td>
+            <td><textarea class="st-content" placeholder="메모..." oninput="saveData()">${item.content}</textarea></td>
+        `;
+    }
+
+    // 전체 삭제 함수
+    function clearData() {
+        if(confirm("정말로 모든 상담 내용을 삭제하시겠습니까?")) {
+            localStorage.removeItem("counselingData");
+            loadData();
+        }
+    }
+
+    // 엑셀 다운로드
+    function downloadExcel() {
+        const savedData = localStorage.getItem("counselingData");
+        if (!savedData) return alert("저장된 데이터가 없습니다.");
+        
+        const data = JSON.parse(savedData);
+        const excelData = [["번호", "이름", "대상", "날짜", "시간", "상담내용"]];
+        data.forEach(d => excelData.push([d.num, d.name, d.target, d.date, d.time, d.content]));
+
+        const worksheet = XLSX.utils.aoa_to_sheet(excelData);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "상담일지");
+        XLSX.writeFile(workbook, `상담일지_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+</script>
+
+</body>
+</html>
